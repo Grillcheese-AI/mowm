@@ -130,6 +130,7 @@ _MASSLESS = re.compile(
     r"|onde radio|ondes radio|signal radio)\b", re.I   # not bare "lumière": "la vitesse de la lumière" has mass (0145)
 )
 _ROLE = {
+    "load": ("mass", "force"),
     "weight": ("mass", "force"),
     "weighs": ("mass", "force"),
     "mass": ("mass",),
@@ -173,6 +174,9 @@ class Verdict:
     need: str | None = None  # for cant_check: what is needed
     fix: str | None = None  # for breaks: what would make it hold, when computable
     sources: tuple = ()  # the facts it read, with their sources
+    used: tuple = ()  # the request's quantities it used, by index (0145 step 2: the guard on "holds")
+    relations: tuple = ()  # the relations it computed with, cited (``relations.cite``)
+    ask: bool = False  # for asks: the need is a value the asker can give
 
 
 def _fact(facts, key):
@@ -517,7 +521,15 @@ def _held_by_member(sup: Verdict, mat: Verdict) -> Verdict:
 
 
 def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
-    """Every check on a make request; the whole verdict and each law's."""
+    """Every check on a make request: the whole verdict, each law's, and the values as read. Since 0145's step 2,
+    the laws read the numbers' roles and the guard on "holds" applies (``mowm.laws.reckon.check``)."""
+    from mowm.laws.reckon import check as _reckon
+
+    return _reckon(text, facts, body)
+
+
+def check_first(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
+    """0145's first reading (before step 2), kept so its one read stays reproducible."""
     facts = {**SI_FACTS, **(facts or {})}  # the host's facts add to the SI's defined constants
     qs = read(text)
     vs = [
