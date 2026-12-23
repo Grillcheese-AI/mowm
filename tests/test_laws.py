@@ -117,7 +117,8 @@ def test_unsupported_mass_breaks_and_another_body_uses_its_gravity():
 
 
 def test_no_number_no_pass():
-    assert check("Build a bridge")["verdict"] == "asks"  # 0145 step 2: no number to check, a value asked for
+    r = check("Build a bridge")  # 0145, guard rule 2 (Cowork, 17:16): no quantity read, so nothing was checked
+    assert r["verdict"] == "cant_check" and r["need"][0].startswith("nothing here I could check")
 
 
 def test_over_json_as_the_host_calls_it():

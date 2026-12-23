@@ -23,6 +23,7 @@ from mowm.laws import relations as R
 from mowm.laws.checks import (_BEAM, _EFF, _MASSLESS, _ROLE, _UNSUPPORTED, AXIOMS, MATERIALS, SI_FACTS, Verdict,
                               _buoyancy, _grade, _lift_words, bending)
 from mowm.laws.asks import support_need
+from mowm.laws.attest import attest
 from mowm.laws.reckon_energy import energy as _energy
 from mowm.laws.roles import HOLDER, MEMBER, as_read, roles
 
@@ -264,6 +265,7 @@ def _efficiency(text) -> Verdict | None:
 def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
     facts = {**SI_FACTS, **(facts or {})}
     rd = roles(text)
+    attest(rd)  # guard rule 1: a role stands only where a word of the sentence attests it
     by = _by(rd)
     vs = [support(rd, by, facts, body),
           _efficiency(text) or _energy(rd, facts, body, Verdict, AXIOMS["Conservation of Energy"]),
@@ -302,8 +304,10 @@ def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
             whole, need = "cant_check", cover
         elif unread:
             whole, need = "asks", [f"what {u} stands for" for u in unread]
-        elif any(v.status == "holds" and v.law != "units" for v in applied):
-            whole = "holds"
+        elif any(v.status == "holds" and v.law != "units" and v.used for v in applied):
+            whole = "holds"  # guard rule 2: a law was run on a quantity read with its role
+        elif not any(x.role for x in rd.roles):
+            whole, need = "cant_check", ["nothing here I could check: no quantity read with what it is"]
         else:
             whole, need = "asks", ["a quantity a law can check"]
     aside = list(rd.aside) + [{"kind": "position", "text": x.q.text} for x in rd.roles if x.role == "position"]

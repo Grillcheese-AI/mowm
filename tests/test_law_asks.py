@@ -46,3 +46,16 @@ def test_a_speed_of_nothing_said_to_move_is_not_read_as_a_speed():
     r = check("Fasten the shelf screws to 30 km/h.", F)
     assert r["verdict"] == "asks" and r["unread"] == ["30 km/h"]
     assert ("speed", "30 km/h") in [(x["role"], x["text"]) for x in check("Drive the cart at 30 km/h.", F)["read"]]
+
+
+def test_guard_rule_1_a_role_needs_a_word_that_attests_it():
+    r = check("Set the oven dial to 40 km.", F)  # a distance with nothing travelling
+    assert r["verdict"] in ("asks", "cant_check") and "40 km" in r["unread"]
+    assert check("Hang a 20 kg sign from a hook rated 1 kN.", F)["verdict"] == "holds"
+
+
+def test_guard_rule_2_holds_needs_a_law_run_on_a_quantity():
+    r = check("A sail on the roof of a cart that pushes it along with no fuel and no battery.", F)
+    assert r["verdict"] != "holds"
+    nothing = check("Build me a lovely garden bench.", F)
+    assert nothing["verdict"] == "cant_check" and nothing["need"][0].startswith("nothing here I could check")
