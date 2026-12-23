@@ -137,7 +137,7 @@ def energy(rd: Reading, facts: dict, body: str, Verdict, ax) -> object:
     if load and lift_h and e_in:
         if g is None:
             return Verdict("energy", "cant_check", ax, need=f"the surface gravity of {body}")
-        need = R.potential(sum(x.q.value for x in load), g[0], lift_h[0].q.value)
+        need = R.potential(sum(x.q.value * x.count for x in load), g[0], lift_h[0].q.value)
         got = sum(x.q.value for x in e_in)
         nums = {"needed_J": round(need, 1), "given_J": got, "dim": "energy"}
         used = ids(load + lift_h + e_in)

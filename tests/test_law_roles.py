@@ -116,3 +116,30 @@ def test_the_values_as_read_go_out_with_the_verdict():
     assert r["read"][0] == {"role": "load", "owner": "boat", "text": "1,500 kg", "count": 1}
     assert r["read"][1]["owner"] == "hook"
     assert law(r, "support").relations and "Eq. 5.9" in law(r, "support").relations[0]
+
+
+def test_the_closed_list_is_said_aside_and_does_not_block():
+    r = check("Hang a 30 kg lantern 4 m above the square from a chain rated 2 kN on 3 May 2024 at 5 pm.", F)
+    assert r["verdict"] == "holds"
+    assert {(a["kind"], a["text"]) for a in r["aside"]} == {("date", "3 May 2024"), ("time of day", "5 pm"),
+                                                            ("position", "4 m")}
+    fr = check("Accroche une lampe de 5 kg à 3 m du sol avec une corde de 500 N, à 17 h.", F)
+    assert fr["verdict"] == "holds" and ("time of day", "17 h") in {(a["kind"], a["text"]) for a in fr["aside"]}
+    price = check("Hang a 20 kg banner from a rope rated 1 kN; it cost $40.", F)
+    assert price["verdict"] == "holds" and price["aside"] == [{"kind": "price", "text": "$40"}]
+    count = check("A 2 kW heater warms the hall from the mains. It is for 12 guests.", F)
+    assert count["verdict"] == "holds" and count["aside"][0]["kind"] == "count"
+
+
+def test_a_lifted_height_is_not_on_the_list():
+    r = check("Lift a 100 kg crate 10 m above the floor with a winch that is given 5 kJ.", F)
+    assert r["verdict"] == "breaks" and r["aside"] == []  # 9.8 kJ needed
+
+
+def test_a_count_of_loads_multiplies_and_one_not_read_blocks():
+    assert check("Lift three crates of 50 kg with a rope rated 1 kN.", F)["verdict"] == "breaks"  # 1471 N
+    assert check("Lift three 50 kg crates with a rope rated 2 kN.", F)["verdict"] == "holds"
+    assert check("Soulever quatre sacs de 20 kg avec un treuil de 500 N.", F)["verdict"] == "breaks"  # 785 N
+    r = check("Lift a 50 kg crate and two boxes with a rope rated 2 kN.", F)
+    assert r["verdict"] == "asks" and "two boxes" in r["need"][0]
+    assert check("For 12 guests, hang a 20 kg banner from a rope rated 1 kN.", F)["verdict"] == "asks"

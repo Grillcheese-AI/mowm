@@ -65,8 +65,9 @@ def support(rd, by, facts, body) -> Verdict:
     g = facts.get(f"g:{body}")
     if g is None:
         return Verdict("support", "cant_check", ax, need=f"the surface gravity of {body}")
-    w = sum(R.weight(x.q.value, g[0]) for x in masses) + sum(x.q.value for x in loads if x.q.dim == "force")
-    nums = {"m_kg": sum(x.q.value for x in masses), "g_m_s2": g[0], "W_N": round(w, 3)}
+    w = sum(R.weight(x.q.value * x.count, g[0]) for x in masses) + \
+        sum(x.q.value * x.count for x in loads if x.q.dim == "force")
+    nums = {"m_kg": sum(x.q.value * x.count for x in masses), "g_m_s2": g[0], "W_N": round(w, 3)}
     rates = [(x.q.value * x.count if x.q.dim == "force" else R.weight(x.q.value, g[0]) * x.count, x)
              for x in by.get("rating", [])]
     lifts = by.get("lift", [])
@@ -151,7 +152,7 @@ def materials(rd, by, facts, body) -> Verdict:
     g = facts.get(f"g:{body}")
     if g is None:
         return Verdict("materials", "cant_check", ax, need=f"the surface gravity of {body}")
-    f = sum(R.weight(x.q.value, g[0]) if x.q.dim == "mass" else x.q.value for x in loads)
+    f = sum((R.weight(x.q.value, g[0]) if x.q.dim == "mass" else x.q.value) * x.count for x in loads)
     s = R.stress(f, n * area)
     nums = {"F_N": round(f, 3), "A_m2": n * area, "stress_Pa": s, "strength_Pa": strength[0], "material": mat,
             "members": n, **_grade(strength)}
@@ -286,7 +287,7 @@ def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
         for x in rd.roles:
             if x.role and x.i not in used:
                 if x.role == "position":
-                    continue  # where it sits; said in the reply, it enters no law
+                    continue  # on the closed list (roles' docstring): said as not part of the check
                 if x.role == "member length":
                     cover.append(f"the {x.owner or 'member'}'s buckling at {x.q.text} long (not checked here)")
                 else:
@@ -299,5 +300,6 @@ def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
             whole = "holds"
         else:
             whole, need = "asks", ["a quantity a law can check"]
+    aside = list(rd.aside) + [{"kind": "position", "text": x.q.text} for x in rd.roles if x.role == "position"]
     return {"verdict": whole, "body": body, "laws": vs, "need": need, "read": as_read(rd),
-            "unread": list(rd.unread)}
+            "unread": list(rd.unread), "aside": aside}

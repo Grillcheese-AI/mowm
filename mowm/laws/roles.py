@@ -12,12 +12,16 @@ Roles (``Role.role``):
   of something that travels);
 - force: ``lift`` (thrust or lift), ``rating`` (a holder's; ``count`` > 1 for "two of 150 N each"), ``load``;
 - length: ``diameter`` and ``section`` (a member's), ``member length``, ``lift height``, ``distance``, ``position``
-  (a height above or below something: read and said, it enters no law);
+  (a height where nothing falls or is lifted: on ``aside``'s closed list);
+
 - time: ``duration``; power: ``power`` (its owner says whether it gives or takes, ``energy_graph`` below);
 - energy: ``energy in``, ``store`` (a battery's), ``specific heat`` (per kg per °C), ``energy``;
 - voltage, charge, current, flow, volume, area, speed: ``supply voltage`` / ``battery voltage``, ``battery charge``,
   ``fuse rating`` / ``current``, ``flow rating`` / ``flow``, ``gas volume`` / ``water amount``, ``section``,
   ``speed``.
+
+What is read but enters no law (dates, times of day, prices, counts of things that carry no load) is
+``Reading.aside``, by the closed list in ``mowm/laws/aside.py``.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from mowm.laws import aside as AS
 from mowm.laws.quantities import Quantity, read
 
 _A = r"[\wàâçéèêëîïôûùüÿœ'’-]"
@@ -84,6 +89,7 @@ class Reading:
     qs: list
     roles: list = field(default_factory=list)
     unread: list = field(default_factory=list)  # numbers no role was read for, as written
+    aside: list = field(default_factory=list)  # the closed list's: {"kind", "text"}, said as not part of the check
     temps: list = field(default_factory=list)  # °C values, in order
     holding: bool = False
     travel: bool = False
@@ -151,7 +157,7 @@ def _role(text: str, q: Quantity, s: int, reading: Reading) -> tuple[str, str, i
             return "rating", _owner_before(before, HOLDER), 1
         if reading.travel and not reading.holding:
             return "body", _thing(after, before), 1
-        return "load", _thing(after, before), 1
+        return "load", _thing(after, before), AS.load_count(before, after, _A, _COUNT)
     if d == "force":
         if re.match(r"\W*(per|par|/)\s?(cubic met\w+|m3|m³|mètre cube)", after):
             return "lift per volume", "", 1
@@ -167,6 +173,8 @@ def _role(text: str, q: Quantity, s: int, reading: Reading) -> tuple[str, str, i
         return "", "", 1
     if d == "length":
         if re.match(r"\W*(above|below|over|under|up|off the|au-dessus|en dessous|sous|du sol|from the ground)\b", after):
+            if _LIFTV.search(text) or AS.DROPV.search(text):
+                return "lift height", "", 1  # lifted or dropped: its height is the energy law's (Cowork, 16:19)
             return "position", "", 1
         if _SIDES.search(before):
             return "section", _owner_after(after, MEMBER) or _owner_before(before, MEMBER), 1
@@ -247,6 +255,7 @@ def roles(text: str, qs: list | None = None) -> Reading:
             m = _SIDES.search(text[:s])
             if m:
                 spans.append((m.start(1), s))
+    AS.mark(text, low, r, spans, _A)
     for m in _TEMP.finditer(text):
         r.temps.append(float(m.group(1).replace(",", ".")))
         spans.append((m.start(), m.end()))
@@ -258,8 +267,12 @@ def roles(text: str, qs: list | None = None) -> Reading:
             continue  # part of a name or grade ("6061-T6", "T6")
         if re.match(r"\s+(?:" + _A + r"+\s+){0,2}?(?:" + HOLDER + "|" + MEMBER + r"|legs?|pieds?)\b", low[b:]):
             continue  # a count ("4 cables")
+        if AS.bare_count(text, low, a, b, r):
+            continue  # a count of things that carry no load (aside's list)
         r.unread.append(m.group(0).strip())
-    r.unread += [x.q.text for x in r.roles if not x.role]
+    r.unread += AS.count_words(low, r, spans, _A, HOLDER + "|" + MEMBER + r"|legs?|pieds?")
+    aside_q = {a["text"] for a in r.aside}
+    r.unread += [x.q.text for x in r.roles if not x.role and x.q.text not in aside_q]
     return r
 
 
