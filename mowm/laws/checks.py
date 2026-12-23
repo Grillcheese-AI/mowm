@@ -126,7 +126,8 @@ _OUT = re.compile(
 )
 _EFF = re.compile(r"(efficiency|efficacité|rendement)\D{0,20}?(\d+(?:[.,]\d+)?)\s?%", re.I)
 _MASSLESS = re.compile(
-    r"\b(light beam|beam of light|photons?|laser|radio wave|lumière|faisceau)\b", re.I
+    r"\b(light beam|beam of light|photons?|laser|radio waves?|radio signal|rayon de lumière|rayon lumineux|faisceau"
+    r"|onde radio|ondes radio|signal radio)\b", re.I   # not bare "lumière": "la vitesse de la lumière" has mass (0145)
 )
 _ROLE = {
     "weight": ("mass", "force"),
