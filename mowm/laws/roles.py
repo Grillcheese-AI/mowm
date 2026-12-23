@@ -64,6 +64,10 @@ _OUT = re.compile(r"\b(gives?|produces?|generates?|delivers?|outputs?|makes?|pro
 _TRAVEL = re.compile(r"\b(send|reach|reaches|fly|flies|travel\w*|deliver\w*|carr(?:y|ies) \w+ (?:from|to)|get \w+ to|"
                      r"arriv\w+|away|get (?:\w+ ){1,2}to|from \w[\w .é-]* to|envoie\w*|envoy\w*|atteint|atteindre|livre\w*|voyage\w*|vole|"
                      r"vers|jusqu'à|de \w[\w .é-]* à)\b", re.I)
+_MOTION = re.compile(r"\b(move[sd]?|moving|go(?:es)?|going|driv\w+|rid(?:e|es|ing)|run[s]?|spin[s]?|spinning|rotat\w+|"
+                     r"orbit\w*|cross\w*|cruis\w+|launch\w*|accelerat\w+|speed[s]?|race[s]?|rac(?:ing)|sail\w*|"
+                     r"fir(?:e|es|ed|ing)|shoot\w*|throw\w*|hurl\w*|tir(?:e|er|é)|jet(?:te|er)|roul\w+|tourn\w+|circul\w+|se déplac\w+|fil(?:e|er)|lanc\w+|accélér\w+|vitesse|navig\w+)\b",
+                     re.I)
 _HOLD = re.compile(r"\b(hang|hold|holds|holding|lift|lifts|carry|carries|support|supports|bear|bears|hover|raise|"
                    r"hoist|suspend|stays?|keep|soulever|soulève|porter|porte|tenir|tient|retenir|retient|suspendre|"
                    r"hisser|planer|plane|accrocher|supporter|maintenir)\b", re.I)
@@ -234,8 +238,8 @@ def _role(text: str, q: Quantity, s: int, reading: Reading) -> tuple[str, str, i
         return "volume", "", 1
     if d == "area":
         return "section", _owner_after(after, MEMBER) or _owner_before(before, MEMBER), 1
-    if d in ("speed", "c"):
-        return "speed", "", 1
+    if d in ("speed", "c"):  # a speed is a speed only of something said to move (0145, the second read's s097)
+        return ("speed", "", 1) if _TRAVEL.search(text) or _MOTION.search(text) else ("", "", 1)
     return "", "", 1
 
 

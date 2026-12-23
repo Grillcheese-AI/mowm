@@ -39,3 +39,10 @@ def test_the_values_once_given_are_checked():
 def test_a_carried_beam_is_not_bent():
     assert _ask("Build a crane that lifts a 2 t beam with a steel cable.") == \
         "the cable's diameter or cross-section"
+
+
+def test_a_speed_of_nothing_said_to_move_is_not_read_as_a_speed():
+    # the second read's one "holds" (s097): the speed role came from the unit alone; nothing moved
+    r = check("Fasten the shelf screws to 30 km/h.", F)
+    assert r["verdict"] == "asks" and r["unread"] == ["30 km/h"]
+    assert ("speed", "30 km/h") in [(x["role"], x["text"]) for x in check("Drive the cart at 30 km/h.", F)["read"]]
