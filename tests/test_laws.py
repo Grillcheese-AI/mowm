@@ -69,11 +69,38 @@ def test_a_wire_that_snaps_and_one_that_holds():
     assert good.status == "holds"
 
 
-def test_a_cantilever_is_not_passed_without_a_bending_law():
-    m = laws(check("Build a steel cantilever of 10 m holding 500 kg, 20 cm² section", FACTS))[
-        "materials"
-    ]
-    assert m.status == "cant_check" and "bending" in m.need
+def test_a_cantilever_that_breaks_and_one_that_holds_by_hand():
+    # 500 kg at the end of 2 m: M = 4903.3 N x 2 m; Z = 0.1 x 0.05^2 / 6 -> 235.4 MPa < 400 MPa
+    ok = laws(
+        check(
+            "Build a steel cantilever 2 m long, 10 cm wide and 5 cm deep, "
+            "holding 500 kg at its end",
+            FACTS,
+        )
+    )["materials"]
+    assert ok.status == "holds" and round(ok.numbers["M_Nm"], 2) == 9806.65
+    assert abs(ok.numbers["stress_Pa"] - 4903.325 * 2 / (0.1 * 0.05**2 / 6)) < 1
+    bad = laws(
+        check(
+            "Build a steel cantilever 3 m long, 5 cm wide and 2 cm deep, holding 900 kg at its end",
+            FACTS,
+        )
+    )["materials"]
+    assert bad.status == "breaks" and "section modulus" in bad.fix
+
+
+def test_a_centre_loaded_beam_and_what_cant_be_read():
+    # 300 kg at the centre of 4 m: M = 2942 N x 4 / 4; Z = 0.1 x 0.2^2 / 6 -> 4.41 MPa
+    m = laws(
+        check("A steel beam 4 m long, 10 cm wide and 20 cm deep, with 300 kg in the centre", FACTS)
+    )["materials"]
+    assert m.status == "holds" and abs(m.numbers["stress_Pa"] - 4412992.5) < 1
+    no_section = laws(check("Build a steel cantilever of 10 m holding 500 kg", FACTS))["materials"]
+    assert no_section.status == "cant_check" and "width and depth" in no_section.need
+    no_place = laws(
+        check("A steel beam 4 m long, 10 cm wide and 20 cm deep, with 300 kg on it", FACTS)
+    )["materials"]
+    assert no_place.status == "cant_check" and "where the load sits" in no_place.need
 
 
 def test_unsupported_mass_breaks_and_another_body_uses_its_gravity():

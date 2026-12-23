@@ -37,7 +37,18 @@ from mowm.domains import physics as _physics
 from mowm.laws.quantities import Quantity, of_dim, read
 
 _BY_NAME = {name: (domain, formula) for name, domain, formula, _ in _physics._ALL_PHYSICS}
-USED = ("Weight", "Buoyancy", "Pressure", "Conservation of Energy", "Lorentz Factor")
+USED = (
+    "Weight",
+    "Buoyancy",
+    "Pressure",
+    "Conservation of Energy",
+    "Lorentz Factor",
+    "Bending Stress",
+    "Section Modulus (rectangle)",
+    "Section Modulus (circle)",
+    "Cantilever Moment (end load; from Torque)",
+    "Simply Supported Moment (centre load; from Torque and equilibrium)",
+)
 AXIOMS = {n: {"name": n, "domain": _BY_NAME[n][0], "formula": _BY_NAME[n][1]} for n in USED}
 
 # The SI's defined constants (exact by definition; not measured values): standard gravity
@@ -311,8 +322,9 @@ def materials(text: str, qs: list[Quantity], facts: dict, body: str) -> Verdict:
     )
     if mat is None or not (masses or forces):
         return Verdict("materials", "n/a", ax)
-    if re.search(r"\b(cantilever|porte-à-faux|en porte à faux|bending|flexion)\b", text, re.I):
-        return Verdict("materials", "cant_check", ax, need="a bending law (MoWM holds none yet)")
+    beam = _BEAM.search(text)
+    if beam:
+        return bending(text, qs, facts, body, mat, masses, forces, beam.group(0).lower())
     areas = of_dim(qs, "area")
     if not areas:
         return Verdict("materials", "cant_check", ax, need="the cross-section that bears the load")
@@ -343,6 +355,99 @@ def materials(text: str, qs: list[Quantity], facts: dict, body: str) -> Verdict:
         nums,
         sources=srcs,
         fix=f"a cross-section of at least {f / strength[0]:.3g} m² of {mat}",
+    )
+
+
+_BEAM = re.compile(
+    r"\b(cantilever|porte-à-faux|en porte à faux|beam|poutre|plank|planche|shelf|étagère|"
+    r"bridge|pont|span|portée)\b",
+    re.I,
+)
+_CANTILEVER = re.compile(
+    r"\b(cantilever|porte-à-faux|en porte à faux|overhang|en surplomb)\b", re.I
+)
+_WIDE = re.compile(r"(wide|width|broad|large|largeur|de large)\W*$")
+_DEEP = re.compile(r"(deep|depth|thick|thickness|high|tall|épais|épaisseur|de haut|hauteur)\W*$")
+_DIAM = re.compile(r"(diameter|diamètre|round|rod|tige|tube|pipe)\W*(?:\w+\W+){0,2}$")
+_LONG = re.compile(r"(long|length|span|longueur|portée|de long)\W*$")
+
+
+def _after(text: str, q: Quantity) -> str:
+    i = text.find(q.text)
+    return text[i + len(q.text) : i + len(q.text) + 25].lower() if i >= 0 else ""
+
+
+def bending(text, qs, facts, body, mat, masses, forces, kind) -> Verdict:
+    """f_b = M / Z against the material's strength, for an end-loaded cantilever or a centre-loaded
+    simply supported beam (the only two moments MoWM holds); anything else is cant_check."""
+    ax = AXIOMS["Bending Stress"]
+    lengths = of_dim(qs, "length")
+    role = {}
+    for q in lengths:
+        after, before = _after(text, q), q.before
+        for name, rx in (("b", _WIDE), ("h", _DEEP), ("d", _DIAM), ("L", _LONG)):
+            if rx.search(before) or re.match(
+                r"\s*(?:" + rx.pattern.rstrip("$").rstrip("\\W*") + ")", after
+            ):
+                role.setdefault(name, q.value)
+                break
+    if "L" not in role and lengths:
+        role["L"] = max(q.value for q in lengths)  # the span: the longest length
+    if "L" not in role:
+        return Verdict("materials", "cant_check", ax, need="the beam's length")
+    if "d" in role:
+        z, zax = 3.141592653589793 * role["d"] ** 3 / 32, AXIOMS["Section Modulus (circle)"]
+    elif "b" in role and "h" in role:
+        z, zax = role["b"] * role["h"] ** 2 / 6, AXIOMS["Section Modulus (rectangle)"]
+    else:
+        return Verdict(
+            "materials", "cant_check", ax, need="the beam's width and depth, or its diameter"
+        )
+    g = _fact(facts, f"g:{body}")
+    if forces:
+        p, srcs = forces[0].value, ()
+    elif g is None:
+        return Verdict("materials", "cant_check", ax, need=f"the surface gravity of {body}")
+    else:
+        p, srcs = masses[0].value * g[0], (g[1],)
+    if _CANTILEVER.search(text):
+        m, max_ = p * role["L"], AXIOMS["Cantilever Moment (end load; from Torque)"]
+    elif re.search(r"\b(centre|center|middle|milieu|mid-?span)\b", text, re.I):
+        m = p * role["L"] / 4
+        max_ = AXIOMS["Simply Supported Moment (centre load; from Torque and equilibrium)"]
+    else:
+        return Verdict(
+            "materials",
+            "cant_check",
+            ax,
+            need="where the load sits (at a cantilever's end or a beam's centre)",
+        )
+    strength = _fact(facts, f"bending:{mat}") or _fact(facts, f"strength:{mat}")
+    if strength is None:
+        return Verdict("materials", "cant_check", ax, need=f"the strength of {mat}")
+    f_b = m / z
+    nums = {
+        "P_N": round(p, 3),
+        "L_m": role["L"],
+        "Z_m3": z,
+        "M_Nm": round(m, 3),
+        "stress_Pa": f_b,
+        "strength_Pa": strength[0],
+        "material": mat,
+        "moment": max_["name"],
+        "section": zax["name"],
+    }
+    srcs = srcs + (strength[1],)
+    if f_b <= strength[0]:
+        return Verdict("materials", "holds", ax, nums, sources=srcs)
+    return Verdict(
+        "materials",
+        "breaks",
+        ax,
+        nums,
+        sources=srcs,
+        fix=f"a section modulus of at least {m / strength[0]:.3g} m³ (a deeper or wider "
+        f"section), or a shorter span",
     )
 
 

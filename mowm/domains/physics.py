@@ -4,6 +4,7 @@
 Registers ~85 axioms covering the core branches of physics. Each axiom
 is encoded as a block-code vector via AxiomLibrary.make_axiom.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -14,7 +15,16 @@ if TYPE_CHECKING:
     from mowm.axiom_library import AxiomLibrary
 
 PHYSICS_OPERATORS: list[str] = [
-    "+", "-", "*", "/", "sin", "cos", "sqrt", "square", "exp", "log",
+    "+",
+    "-",
+    "*",
+    "/",
+    "sin",
+    "cos",
+    "sqrt",
+    "square",
+    "exp",
+    "log",
 ]
 
 _KINEMATICS: list[tuple[str, str, str, list[str]]] = [
@@ -308,9 +318,37 @@ _GRAVITY: list[tuple[str, str, str, list[str]]] = [
     ),
 ]
 
+# Beams (CubbyLLM order 0145, Cowork 2026-12-23: "a bending law: yes"). Sources: the USDA Forest
+# Products Laboratory's Wood Handbook (FPL-GTR-113, 1999), ch. 8, eq. 8-3 (I) and 8-13 with
+# its Z (bending stress, section modulus), and MIL-HDBK-5J (2003), eq. 1.3.2(c), fx = My/I = M/Z.
+# The two moments are not stated in either: they follow from "Torque" (tau = r x F) and
+# equilibrium (a simply supported beam's ends each carry half a centre load), and are marked so.
+_STRUCTURES: list[tuple[str, str, str, list[str]]] = [
+    ("Bending Stress", "physics.structures", "f_b = M / Z", ["/"]),
+    ("Moment of Inertia (rectangle)", "physics.structures", "I = b*h^3/12", ["*", "/"]),
+    ("Moment of Inertia (circle)", "physics.structures", "I = pi*d^4/64", ["*", "/"]),
+    ("Section Modulus (rectangle)", "physics.structures", "Z = b*h^2/6", ["*", "/"]),
+    ("Section Modulus (circle)", "physics.structures", "Z = pi*d^3/32", ["*", "/"]),
+    ("Cantilever Moment (end load; from Torque)", "physics.structures", "M = P*L", ["*"]),
+    (
+        "Simply Supported Moment (centre load; from Torque and equilibrium)",
+        "physics.structures",
+        "M = P*L/4",
+        ["*", "/"],
+    ),
+]
+
 _ALL_PHYSICS = (
-    _KINEMATICS + _DYNAMICS + _ENERGY + _FLUIDS + _THERMO
-    + _EM + _WAVES + _RELATIVITY + _GRAVITY
+    _KINEMATICS
+    + _DYNAMICS
+    + _ENERGY
+    + _FLUIDS
+    + _THERMO
+    + _EM
+    + _WAVES
+    + _RELATIVITY
+    + _GRAVITY
+    + _STRUCTURES
 )
 
 
