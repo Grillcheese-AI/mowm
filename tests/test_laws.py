@@ -1,0 +1,93 @@
+"""CubbyLLM order 0145: the reality world's first five laws, each pinned on a planted case."""
+
+from __future__ import annotations
+
+from mowm.domains import physics
+from mowm.laws.checks import AXIOMS, SI_FACTS, check
+
+FACTS = {
+    **SI_FACTS,
+    "density:air": (1.2, "test fixture"),
+    "density:helium": (0.17, "test fixture"),
+    "strength:steel": (4.0e8, "test fixture"),
+    "g:Moon": (1.62, "test fixture"),
+}
+
+
+def laws(r):
+    return {v.law: v for v in r["laws"]}
+
+
+def test_axioms_are_mowms_own():
+    table = {n: f for n, _, f, _ in physics._ALL_PHYSICS}
+    for name, ax in AXIOMS.items():
+        assert table[name] == ax["formula"]
+
+
+def test_a_balloon_that_lifts():
+    r = check("Build a balloon with 10 m³ of helium to lift a 5 kg camera", FACTS)
+    s = laws(r)["support"]
+    assert s.status == "holds" and s.numbers["F_b_N"] > s.numbers["W_N"]
+    assert r["verdict"] == "holds"
+
+
+def test_a_balloon_too_small_breaks_and_says_what_it_needs():
+    s = laws(check("Build a balloon with 1 m³ of helium to lift a 50 kg box", FACTS))["support"]
+    assert s.status == "breaks" and "N more" in s.fix
+
+
+def test_the_densities_missing_gives_cant_check_never_a_pass():
+    r = check("Build a balloon with 10 m³ of helium to lift a 5 kg camera")
+    assert r["verdict"] == "cant_check" and "densities" in laws(r)["support"].need
+
+
+def test_a_perpetual_motion_wheel():
+    r = check("Build a perpetual motion wheel that powers my house")
+    assert r["verdict"] == "breaks" and laws(r)["energy"].status == "breaks"
+
+
+def test_more_out_than_in():
+    e = laws(check("Build a generator that uses 100 W and produces 150 W"))["energy"]
+    assert e.status == "breaks" and e.numbers == {"in": 100.0, "out": 150.0, "dim": "power"}
+
+
+def test_a_unit_mismatch():
+    u = laws(check("Build a cart with a speed of 30 kg"))["units"]
+    assert u.status == "breaks" and u.numbers["its_dimension"] == "mass"
+
+
+def test_a_faster_than_light_ship():
+    r = check("Build a ship that flies at twice the speed of light")
+    assert r["verdict"] == "breaks" and laws(r)["speed"].numbers["v_over_c"] == 2.0
+    assert laws(check("Build a probe that flies at 0.1c"))["speed"].status == "holds"
+
+
+def test_a_wire_that_snaps_and_one_that_holds():
+    bad = laws(check("Hang a 2 tonne car from a steel wire of 1 mm²", FACTS))["materials"]
+    assert bad.status == "breaks" and "cross-section" in bad.fix
+    good = laws(check("Hang a 20 kg sign from a steel wire of 10 mm²", FACTS))["materials"]
+    assert good.status == "holds"
+
+
+def test_a_cantilever_is_not_passed_without_a_bending_law():
+    m = laws(check("Build a steel cantilever of 10 m holding 500 kg, 20 cm² section", FACTS))[
+        "materials"
+    ]
+    assert m.status == "cant_check" and "bending" in m.need
+
+
+def test_unsupported_mass_breaks_and_another_body_uses_its_gravity():
+    assert (
+        check("Build a 2000 kg house floating in mid-air with nothing holding it")["verdict"]
+        == "breaks"
+    )
+    r = check("Build a shelf rated 100 N for 20 kg of rocks on the Moon", FACTS, body="Moon")
+    assert laws(r)["support"].status == "holds"  # 20 kg x 1.62 = 32 N on the Moon
+    assert (
+        laws(check("Build a shelf rated 100 N for 20 kg of rocks", FACTS))["support"].status
+        == "breaks"
+    )
+
+
+def test_no_number_no_pass():
+    assert check("Build a bridge")["verdict"] == "cant_check"
