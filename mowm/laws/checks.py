@@ -520,12 +520,13 @@ def _held_by_member(sup: Verdict, mat: Verdict) -> Verdict:
     return Verdict("support", "holds", sup.axiom, nums, sources=tuple(sup.sources or ()) + tuple(mat.sources or ()))
 
 
-def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
+def check(text: str, facts: dict | None = None, body: str = "Earth", reading: dict | None = None) -> dict:
     """Every check on a make request: the whole verdict, each law's, and the values as read. Since 0145's step 2,
-    the laws read the numbers' roles and the guard on "holds" applies (``mowm.laws.reckon.check``)."""
+    the laws read the numbers' roles and the guard on "holds" applies (``mowm.laws.reckon.check``); ``reading``
+    gives a reader's roles in place of the rules' (``mowm.laws.given``)."""
     from mowm.laws.reckon import check as _reckon
 
-    return _reckon(text, facts, body)
+    return _reckon(text, facts, body, reading)
 
 
 def check_first(text: str, facts: dict | None = None, body: str = "Earth") -> dict:

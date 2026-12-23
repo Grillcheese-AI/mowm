@@ -24,6 +24,7 @@ from mowm.laws.checks import (_BEAM, _EFF, _MASSLESS, _ROLE, _UNSUPPORTED, AXIOM
                               _buoyancy, _grade, _lift_words, bending)
 from mowm.laws.asks import support_need
 from mowm.laws.attest import attest
+from mowm.laws.given import apply as given
 from mowm.laws.reckon_energy import energy as _energy
 from mowm.laws.roles import HOLDER, MEMBER, as_read, roles
 
@@ -262,9 +263,11 @@ def _efficiency(text) -> Verdict | None:
     return None
 
 
-def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
+def check(text: str, facts: dict | None = None, body: str = "Earth", reading: dict | None = None) -> dict:
     facts = {**SI_FACTS, **(facts or {})}
     rd = roles(text)
+    if reading is not None:
+        given(rd, reading)  # a reader's roles in place of the rules' (given.py)
     attest(rd)  # guard rule 1: a role stands only where a word of the sentence attests it
     by = _by(rd)
     vs = [support(rd, by, facts, body),

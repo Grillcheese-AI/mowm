@@ -59,3 +59,18 @@ def test_guard_rule_2_holds_needs_a_law_run_on_a_quantity():
     assert r["verdict"] != "holds"
     nothing = check("Build me a lovely garden bench.", F)
     assert nothing["verdict"] == "cant_check" and nothing["need"][0].startswith("nothing here I could check")
+
+
+def test_a_given_reading_goes_through_the_same_guard():
+    t = "Hang a 20 kg sign from a hook rated 1 kN."
+    good = {"quantities": [{"text": "20 kg", "role": "load", "owner": "sign"},
+                           {"text": "1 kN", "role": "rating", "owner": "hook"}]}
+    assert check(t, F, reading=good)["verdict"] == "holds"
+    swapped = {"quantities": [{"text": "20 kg", "role": "rating", "owner": "hook"},
+                              {"text": "1 kN", "role": "load", "owner": "sign"}]}
+    assert check(t, F, reading=swapped)["verdict"] != "holds"
+    half = {"quantities": [{"text": "20 kg", "role": "load", "owner": "sign"}]}
+    r = check(t, F, reading=half)
+    assert r["verdict"] != "holds" and "1 kN" in r["unread"]
+    speed = {"quantities": [{"text": "20 kg", "role": "load"}, {"text": "1 kN", "role": "speed"}]}
+    assert check(t, F, reading=speed)["verdict"] != "holds"  # rule 1: nothing in the sentence moves

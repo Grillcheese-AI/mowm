@@ -20,7 +20,7 @@ from mowm.laws.checks import check
 def answer(req: dict) -> dict:
     facts = req.get("facts")
     facts = {k: tuple(v) for k, v in facts.items()} if facts is not None else None
-    r = check(req["text"], facts, req.get("body") or "Earth")
+    r = check(req["text"], facts, req.get("body") or "Earth", req.get("reading"))  # a reader's roles, if given
     return {**r, "laws": [dataclasses.asdict(v) for v in r["laws"]]}
 
 
