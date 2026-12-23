@@ -155,3 +155,9 @@ def test_over_json_a_unit_beyond_ascii_reads():
         timeout=120,
     ).stdout.decode("utf-8")
     assert json.loads(out.splitlines()[0])["verdict"] == "holds"
+
+
+def test_the_grade_a_plain_word_was_taken_as_reaches_the_verdict():
+    facts = {**FACTS, "strength:steel": (1.79e8, "fixture", {"grade": "AISI 301, annealed", "basis": "Fty"})}
+    s = laws(check("Hang a 100 kg load from a steel wire with a cross-section of 1 cm²", facts))["materials"]
+    assert s.numbers["grade"] == "AISI 301, annealed" and s.numbers["basis"] == "Fty"

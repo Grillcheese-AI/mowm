@@ -178,6 +178,13 @@ def _fact(facts, key):
     return facts.get(key) if facts else None
 
 
+def _grade(strength) -> dict:
+    """A material fact's optional third element: the grade a plain word was taken as and the strength's basis
+    ({"grade": "AISI 301, annealed", "basis": "tensile yield (Fty)"}), passed into the verdict's numbers."""
+    extra = strength[2] if len(strength) > 2 and isinstance(strength[2], dict) else {}
+    return {k: extra[k] for k in ("grade", "basis") if k in extra}
+
+
 def support(text: str, qs: list[Quantity], facts: dict, body: str) -> Verdict:
     ax = AXIOMS["Weight"]
     masses = of_dim(qs, "mass")
@@ -345,6 +352,7 @@ def materials(text: str, qs: list[Quantity], facts: dict, body: str) -> Verdict:
         "stress_Pa": stress,
         "strength_Pa": strength[0],
         "material": mat,
+        **_grade(strength),
     }
     if stress <= strength[0]:
         return Verdict("materials", "holds", ax, nums, sources=srcs)
@@ -436,6 +444,7 @@ def bending(text, qs, facts, body, mat, masses, forces, kind) -> Verdict:
         "material": mat,
         "moment": max_["name"],
         "section": zax["name"],
+        **_grade(strength),
     }
     srcs = srcs + (strength[1],)
     if f_b <= strength[0]:
