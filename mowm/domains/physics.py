@@ -319,8 +319,9 @@ _GRAVITY: list[tuple[str, str, str, list[str]]] = [
 ]
 
 # Beams (CubbyLLM order 0145, Cowork 2026-12-23: "a bending law: yes"). Sources: the USDA Forest
-# Products Laboratory's Wood Handbook (FPL-GTR-113, 1999), ch. 8, eq. 8-3 (I) and 8-13 with
-# its Z (bending stress, section modulus), and MIL-HDBK-5J (2003), eq. 1.3.2(c), fx = My/I = M/Z.
+# Products Laboratory's Wood Handbook (FPL-GTR-282, 2021), ch. 9, eq. 9-3 (I) and 9-13 with its
+# S, p. 9-7 (bending stress, section modulus; the 1999 edition, FPL-GTR-113, eq. 8-3 and 8-13,
+# the same), and MIL-HDBK-5J (2003), eq. 1.3.2(c), fx = My/I = M/Z.
 # The two moments are not stated in either: they follow from "Torque" (tau = r x F) and
 # equilibrium (a simply supported beam's ends each carry half a centre load), and are marked so.
 _STRUCTURES: list[tuple[str, str, str, list[str]]] = [
