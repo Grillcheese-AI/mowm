@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 
 from mowm.laws import relations as R
+from mowm.laws.asks import device
 from mowm.laws.roles import DEVICE, OUTSIDE, Reading
 
 _DRIVE = re.compile(r"\b(drives?|powers?|runs?(?! on)|turns?|charges?|feeds?|fills?|heats?|warms?|"
@@ -42,6 +43,11 @@ _NONE_IN = re.compile(
     r"\bby itself\b|\bon its own\b|\bitself\b|\btout seul\b|\bpar (?:lui|elle)-même\b", re.I)
 _SELF = re.compile(r"\b(its own|their own|own charge|ce même|cette même|the same|same)\b|\bit fills\b", re.I)
 _PERPETUAL = re.compile(r"\b(perpetual motion|perpetuum mobile|mouvement perpétuel|over-?unity)\b", re.I)
+
+
+_LIFTER = r"motors?|moteurs?|winch(?:es)?|treuils?|cranes?|grues?|lifts?|elevators?|ascenseurs?|hoists?|palans?|engines?"
+_HEATER = (r"water heaters?|chauffe-eau|heaters?|kettles?|bouilloires?|boilers?|chaudières?|radiators?|radiateurs?|"
+           r"stoves?|réchauds?|immersion heaters?|thermoplongeurs?")
 
 
 def _lemma(w: str) -> str:
@@ -123,6 +129,7 @@ def energy(rd: Reading, facts: dict, body: str, Verdict, ax) -> object:
     for x in roles:
         by.setdefault(x.role.split(" ")[0] if x.role.startswith("power") else x.role, []).append(x)
     ids = lambda xs: tuple(x.i for x in xs)  # noqa: E731
+    outside = outside or "supply voltage" in by  # a device on a stated supply is fed from outside
     loop = _cycle({e for e in es if "outside" not in e})
     none_in = bool(_NONE_IN.search(text)) or bool(_SELF.search(text) and es)
     gives = bool(es) or bool(_DRIVE.search(text))
@@ -146,8 +153,31 @@ def energy(rd: Reading, facts: dict, body: str, Verdict, ax) -> object:
                            used=used, relations=R.cite("potential energy"))
         return Verdict("energy", "holds", ax, nums, sources=(g[1],), used=used, relations=R.cite("potential energy"))
     pw, dur = by.get("power", []), by.get("duration", [])
-    if by.get("specific heat") and len(rd.temps) >= 2 and pw and dur:
-        water = by.get("water amount", [])
+    if load and lift_h and (pw or dur):  # lifting by a motor: what it gives in the time, at least m g h
+        if g is None:
+            return Verdict("energy", "cant_check", ax, need=f"the surface gravity of {body}")
+        who = device(text, _LIFTER, "motor")
+        if not pw:
+            return Verdict("energy", "asks", ax, need=f"the {who}'s power", ask=True)
+        if not dur:
+            return Verdict("energy", "asks", ax, need="how long the lift should take", ask=True)
+        need = R.potential(sum(x.q.value * x.count for x in load), g[0], lift_h[0].q.value)
+        got = R.work_of(pw[0].q.value, dur[0].q.value)
+        nums = {"needed_J": round(need, 1), "given_J": round(got, 1), "dim": "energy"}
+        used, rel = ids(load + lift_h + pw[:1] + dur[:1]), R.cite("potential energy", "power")
+        if need > got:
+            return Verdict("energy", "breaks", ax, nums, fix=f"at least {need / dur[0].q.value:.0f} W for that time",
+                           sources=(g[1],), used=used, relations=rel)
+        return Verdict("energy", "holds", ax, nums, sources=(g[1],), used=used, relations=rel)
+    water = by.get("water amount", [])
+    wet = water or any(x.owner in ("water", "eau") for x in load)
+    c_given = by.get("specific heat", [])
+    if len(rd.temps) >= 2 and (c_given or wet):
+        who = device(text, _HEATER, "heater")
+        if not (pw and dur):
+            what = (f"the {who}'s power" if not pw else "") + (" and " if not pw and not dur else "") + \
+                (f"how long the {who} runs" if not dur else "")
+            return Verdict("energy", "asks", ax, need=what, ask=True)
         m = sum(x.q.value for x in load if x.owner in ("water", "eau"))
         srcs = ()
         if water:
@@ -157,10 +187,14 @@ def energy(rd: Reading, facts: dict, body: str, Verdict, ax) -> object:
             m, srcs = water[0].q.value * rho[0], (rho[1],)
         if not m:
             return Verdict("energy", "asks", ax, need="the mass of what is heated", ask=True)
-        need = R.heat(m, by["specific heat"][0].q.value, abs(rd.temps[1] - rd.temps[0]))
+        c = (c_given[0].q.value, None) if c_given else tuple(facts.get("specific heat:water") or (None, None))
+        if c[0] is None:
+            return Verdict("energy", "cant_check", ax, need="the specific heat of water")
+        srcs += (c[1],) if c[1] else ()
+        need = R.heat(m, c[0], abs(rd.temps[1] - rd.temps[0]))
         got = R.work_of(pw[0].q.value, dur[0].q.value)
         nums = {"needed_J": round(need), "given_J": round(got), "dim": "energy"}
-        used = ids(water + by["specific heat"] + pw[:1] + dur[:1]) + tuple(x.i for x in load if x.owner in ("water", "eau"))
+        used = ids(water + c_given + pw[:1] + dur[:1]) + tuple(x.i for x in load if x.owner in ("water", "eau"))
         rel = R.cite("heat", "power")
         if need > got:
             return Verdict("energy", "breaks", ax, nums, fix=f"at least {need / dur[0].q.value:.0f} W for that time",
@@ -194,6 +228,9 @@ def energy(rd: Reading, facts: dict, body: str, Verdict, ax) -> object:
         if not ok:
             return Verdict("energy", "breaks", ax, nums, fix="more energy stored, or less time", used=used, relations=rel)
         return Verdict("energy", "holds", ax, nums, used=used, relations=rel)
+    if cap is None and dur and pw and re.search(r"\b(batter(?:y|ies)|batteries|piles?|accumulateurs?|power ?banks?)\b",
+                                                text, re.I):
+        return Verdict("energy", "asks", ax, need="the battery's stored energy (in Wh, or its voltage and Ah)", ask=True)
     ins = [x for x in roles if x.role == "power in"]
     outs = [x for x in roles if x.role == "power out"]
     if ins and outs:  # one device's own in and out: what comes out at most what goes in

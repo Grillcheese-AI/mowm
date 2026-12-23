@@ -210,7 +210,9 @@ def _role(text: str, q: Quantity, s: int, reading: Reading) -> tuple[str, str, i
             return "store", "battery", 1
         return "energy", own, 1
     if d == "voltage":
-        if re.search(r"\b(on|at|sur|à|from|du)\s*$", before):
+        if re.search(r"\b(on|at|sur|à|from|du|off)\s+(?:(?:a|an|the|un|une|le|la|l')\s*)?$", before + " ") or \
+                re.match(r"\W*(supply|line|mains|outlet|socket|grid|circuit|secteur|réseau|prise|ligne|alimentation)\b",
+                         after):
             return "supply voltage", "", 1
         return "battery voltage" if re.search(r"batter", before + after[:20]) else "voltage", "", 1
     if d == "charge":

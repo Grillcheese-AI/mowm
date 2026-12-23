@@ -22,8 +22,9 @@ import re
 from mowm.laws import relations as R
 from mowm.laws.checks import (_BEAM, _EFF, _MASSLESS, _ROLE, _UNSUPPORTED, AXIOMS, MATERIALS, SI_FACTS, Verdict,
                               _buoyancy, _grade, _lift_words, bending)
+from mowm.laws.asks import support_need
 from mowm.laws.reckon_energy import energy as _energy
-from mowm.laws.roles import MEMBER, as_read, roles
+from mowm.laws.roles import HOLDER, MEMBER, as_read, roles
 
 _EXPECT = {"load": ("mass", "force"), "charge": ("mass", "force"), "weight": ("mass", "force"),
            "poids": ("mass", "force"), "thrust": ("force",), "lift": ("force",), "poussée": ("force",),
@@ -95,7 +96,7 @@ def support(rd, by, facts, body) -> Verdict:
                            sources=srcs, used=_ids(loads), relations=rel)
         if lift_need:
             return Verdict("support", "cant_check", ax, nums, need=lift_need, sources=srcs)
-        return Verdict("support", "asks", ax, nums, need="what holds it up, and what it is rated for",
+        return Verdict("support", "asks", ax, nums, need=support_need(rd.text, HOLDER + "|" + MEMBER, _NO_HOLDER),
                        sources=srcs, ask=True)
     nums["holds_N"] = round(cap, 3)
     if cap >= w:
@@ -113,7 +114,10 @@ def materials(rd, by, facts, body) -> Verdict:
     ax = AXIOMS["Pressure"]
     mat = _material(rd.text)
     loads = by.get("load", [])
-    if _BEAM.search(rd.text) and mat and loads:
+    beam = _BEAM.search(rd.text)
+    if beam and any(beam.group(0).lower().rstrip("s") in (x.owner or "").lower() for x in loads):
+        beam = None  # the beam is what is carried, not what carries
+    if beam and mat and loads:
         v = bending(rd.text, rd.qs, facts, body, mat, [x.q for x in loads if x.q.dim == "mass"],
                     [x.q for x in loads if x.q.dim == "force"], _BEAM.search(rd.text).group(0).lower())
         if v.status in ("holds", "breaks"):
@@ -243,6 +247,8 @@ def rating(rd, by) -> Verdict:
                        fix=None if st == "holds" else f"a fuse of at least {i:.1f} A")
     if fuse:
         return Verdict("rating", "asks", None, need="the power it protects and the supply's voltage", ask=True)
+    if pw and v and re.search(r"\b(fuses?|fusibles?|breakers?|disjoncteurs?)\b", rd.text, re.I):
+        return Verdict("rating", "asks", None, need="the fuse's rating, in amperes", ask=True)
     return Verdict("rating", "n/a")
 
 
