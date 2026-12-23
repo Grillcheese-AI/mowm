@@ -91,3 +91,21 @@ def test_unsupported_mass_breaks_and_another_body_uses_its_gravity():
 
 def test_no_number_no_pass():
     assert check("Build a bridge")["verdict"] == "cant_check"
+
+
+def test_over_json_as_the_host_calls_it():
+    import json
+    import subprocess
+    import sys
+
+    req = {"text": "Build a ship at twice the speed of light", "facts": None, "body": "Earth"}
+    out = subprocess.run(
+        [sys.executable, "-m", "mowm.laws"],
+        input=json.dumps(req) + "\n{bad\n",
+        capture_output=True,
+        text=True,
+        timeout=120,
+    ).stdout.splitlines()
+    first, second = json.loads(out[0]), json.loads(out[1])
+    assert first["verdict"] == "breaks" and first["laws"][4]["law"] == "speed"
+    assert "error" in second

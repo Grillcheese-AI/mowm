@@ -26,20 +26,42 @@ Public API (v0.3.0):
 
 __version__ = "0.3.0"
 
-from mowm.axiom_library import Axiom, AxiomLibrary
-from mowm.causal_graph import CausalGraph
-from mowm.discovery import DiscoveryLoop
-from mowm.executor import SafeFormulaExecutor
-from mowm.identity_state import IdentityState
-from mowm.logic_engine import LogicEngine
-from mowm.phasor_engine import PhasorEngine
-from mowm.pipeline import MoWMPipeline, StepResult
-from mowm.qa import QAPipeline, QAResponse
-from mowm.router import MoWMRouter
-from mowm.sequence_encoder import SequenceEncoder
-from mowm.sim_environment import GridWorld
-from mowm.training import MoWMTrainer
-from mowm.world import World
+# The public names load on first use (PEP 562), so a light submodule such as ``mowm.laws`` can be
+# imported without the GPU stack (cubemind, grilly) starting (CubbyLLM order 0145).
+_LAZY = {
+    "Axiom": "mowm.axiom_library",
+    "AxiomLibrary": "mowm.axiom_library",
+    "CausalGraph": "mowm.causal_graph",
+    "DiscoveryLoop": "mowm.discovery",
+    "SafeFormulaExecutor": "mowm.executor",
+    "IdentityState": "mowm.identity_state",
+    "LogicEngine": "mowm.logic_engine",
+    "PhasorEngine": "mowm.phasor_engine",
+    "MoWMPipeline": "mowm.pipeline",
+    "StepResult": "mowm.pipeline",
+    "QAPipeline": "mowm.qa",
+    "QAResponse": "mowm.qa",
+    "MoWMRouter": "mowm.router",
+    "SequenceEncoder": "mowm.sequence_encoder",
+    "GridWorld": "mowm.sim_environment",
+    "MoWMTrainer": "mowm.training",
+    "World": "mowm.world",
+}
+
+
+def __getattr__(name: str):
+    if name in _LAZY:
+        import importlib
+
+        value = getattr(importlib.import_module(_LAZY[name]), name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module 'mowm' has no attribute {name!r}")
+
+
+def __dir__():
+    return sorted(set(globals()) | set(_LAZY))
+
 
 __all__ = [
     "Axiom",

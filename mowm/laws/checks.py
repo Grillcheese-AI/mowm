@@ -387,7 +387,7 @@ def speed(text: str, qs: list[Quantity], facts: dict) -> Verdict:
 
 def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
     """Every check on a make request; the whole verdict and each law's."""
-    facts = SI_FACTS if facts is None else facts
+    facts = {**SI_FACTS, **(facts or {})}  # the host's facts add to the SI's defined constants
     qs = read(text)
     vs = [
         support(text, qs, facts, body),
