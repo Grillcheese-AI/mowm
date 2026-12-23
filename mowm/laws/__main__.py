@@ -25,6 +25,8 @@ def answer(req: dict) -> dict:
 
 
 def main() -> None:
+    sys.stdin.reconfigure(encoding="utf-8")  # the pipe is UTF-8 whatever the console's code page
+    sys.stdout.reconfigure(encoding="utf-8")
     for raw in sys.stdin:
         if not raw.strip():
             continue

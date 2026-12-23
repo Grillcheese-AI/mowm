@@ -136,3 +136,22 @@ def test_over_json_as_the_host_calls_it():
     first, second = json.loads(out[0]), json.loads(out[1])
     assert first["verdict"] == "breaks" and first["laws"][4]["law"] == "speed"
     assert "error" in second
+
+
+def test_over_json_a_unit_beyond_ascii_reads():
+    import json
+    import subprocess
+    import sys
+
+    req = {
+        "text": "Build a balloon with 10 m³ of helium to lift a 5 kg camera",
+        "facts": {k: list(v) for k, v in FACTS.items()},
+        "body": "Earth",
+    }
+    out = subprocess.run(
+        [sys.executable, "-m", "mowm.laws"],
+        input=(json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8"),
+        capture_output=True,
+        timeout=120,
+    ).stdout.decode("utf-8")
+    assert json.loads(out.splitlines()[0])["verdict"] == "holds"
