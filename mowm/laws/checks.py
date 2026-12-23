@@ -499,6 +499,22 @@ def speed(text: str, qs: list[Quantity], facts: dict) -> Verdict:
     return Verdict("speed", "holds", ax, nums, sources=(c[1],) if c else ())
 
 
+def _held_by_member(sup: Verdict, mat: Verdict) -> Verdict:
+    """A wire, rod or beam the materials law has checked under the load is what holds it up: support asks for
+    something holding at least m·g, and a member within its strength under that same load does. Only when support
+    could not name a holder and the member's load is the support's weight (or more)."""
+    n, m = sup.numbers or {}, mat.numbers or {}
+    load = m.get("F_N", m.get("P_N"))
+    if sup.status != "cant_check" or mat.status != "holds" or "W_N" not in n or load is None:
+        return sup
+    if load + 1e-9 * max(1.0, n["W_N"]) < n["W_N"]:
+        return sup
+    nums = {**n, "held_by": m["material"]}
+    if "A_m2" in m:
+        nums["holds_N"] = round(m["strength_Pa"] * m["A_m2"], 3)
+    return Verdict("support", "holds", sup.axiom, nums, sources=tuple(sup.sources or ()) + tuple(mat.sources or ()))
+
+
 def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
     """Every check on a make request; the whole verdict and each law's."""
     facts = {**SI_FACTS, **(facts or {})}  # the host's facts add to the SI's defined constants
@@ -510,6 +526,7 @@ def check(text: str, facts: dict | None = None, body: str = "Earth") -> dict:
         units(text, qs),
         speed(text, qs, facts),
     ]
+    vs[0] = _held_by_member(vs[0], vs[2])
     applied = [v for v in vs if v.status != "n/a"]
     if any(v.status == "breaks" for v in vs):
         whole = "breaks"

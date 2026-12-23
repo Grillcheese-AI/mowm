@@ -161,3 +161,13 @@ def test_the_grade_a_plain_word_was_taken_as_reaches_the_verdict():
     facts = {**FACTS, "strength:steel": (1.79e8, "fixture", {"grade": "AISI 301, annealed", "basis": "Fty"})}
     s = laws(check("Hang a 100 kg load from a steel wire with a cross-section of 1 cm²", facts))["materials"]
     assert s.numbers["grade"] == "AISI 301, annealed" and s.numbers["basis"] == "Fty"
+
+
+def test_a_member_within_its_strength_under_the_load_is_what_holds_it_up():
+    r = check("Hang a 20 kg sign from a steel wire of 10 mm²", FACTS)
+    s = laws(r)["support"]
+    assert s.status == "holds" and s.numbers["held_by"] == "steel" and s.numbers["holds_N"] == 4000.0
+    assert r["verdict"] == "holds"
+    assert check("Hang a 2 tonne car from a steel wire of 1 mm²", FACTS)["verdict"] == "breaks"
+    lone = laws(check("Build a frame that holds a 20 kg sign", FACTS))["support"]
+    assert lone.status != "holds"  # no member checked: support still asks what holds it
