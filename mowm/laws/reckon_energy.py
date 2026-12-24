@@ -29,7 +29,7 @@ from mowm.laws.roles import DEVICE, OUTSIDE, Reading
 
 _DRIVE = re.compile(r"\b(drives?|powers?|runs?(?! on)|turns?|charges?|feeds?|fills?|heats?|warms?|"
                     r"actionne|alimente|fait tourner|entraîne|recharge|remplit|chauffe)\b", re.I)
-_PASSIVE = re.compile(r"\b(driven|powered|run|turned|charged|fed|filled|runs on|running on|on the \w+ (?:of|from)|"
+_PASSIVE = re.compile(r"\b(driven|powered|run(?= +(?:by|off)\b)|turned|charged|fed|filled|runs on|running on|on the \w+ (?:of|from)|"
                       r"alimentée?s?|actionnée?s?|entraînée?s?|tournée?s?|chargée?s?|remplie?s?|fonctionne sur|"
                       r"tourne sur)\s*(?:by|par|)?\b", re.I)
 _FROM = re.compile(r"\b(from|à partir d[eu]|à partir de l[ae]|à partir de)\s+", re.I)

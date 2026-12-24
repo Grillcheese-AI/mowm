@@ -74,3 +74,9 @@ def test_a_given_reading_goes_through_the_same_guard():
     assert r["verdict"] != "holds" and "1 kN" in r["unread"]
     speed = {"quantities": [{"text": "20 kg", "role": "load"}, {"text": "1 kN", "role": "speed"}]}
     assert check(t, F, reading=speed)["verdict"] != "holds"  # rule 1: nothing in the sentence moves
+
+
+def test_run_as_an_imperative_is_not_a_loop():
+    """0145 bench, dev d0270: "on a battery ..., run a pump" read "run" as both drive and passive: a false loop."""
+    assert check("For 33 hours on a battery of 160 kWh, run a 1,700 W pump.", F)["verdict"] == "holds"
+    assert check("A pump run by a battery that the pump itself charges.", F)["verdict"] == "breaks"
